@@ -1,8 +1,9 @@
+from pg_fixture import postgres
 from playwright.sync_api import sync_playwright
 import os,subprocess,tempfile,time,secrets,urllib.parse,openpyxl
 url="http://127.0.0.1:3021"
-with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
- env=dict(os.environ,RFC_DATA_DIR=tmp,RFC_PAYMENTS="sandbox",RFC_BASE_URL=url)
+with postgres() as base,tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
+ env=dict(base,RFC_PAYMENTS="sandbox",RFC_BASE_URL=url)
  password=secrets.token_hex(14)
  subprocess.run(["node","lib/create-account.mjs","9000000000","ADMIN"],env=env,input=password.encode(),check=True)
  server=subprocess.Popen(["node","node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","3021"],env=env)
@@ -29,6 +30,8 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   lead=client()
   post(lead,"login",phone="9000000004",password=password)
   post(lead,"terms")
+  post(admin,"settings",L2_KIT="https://example.org/role")
+  assert lead.request.get(url+"/api/resource?key=L2_KIT").json()["url"]=="https://example.org/role"
   post(lead,"decide",number=1,decision="Approve")
   post(lead,"decide",False,number=1,decision="Approve")
   p=volunteer.new_page()
@@ -79,11 +82,8 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   snapshot=lead.request.get(url+"/api/portal").json()
   assert len(snapshot["orders"])==1
   post(lead,"detail",False,id=snapshot["orders"][0]["id"])
-  import sqlite3
   post(volunteer,"forgot",phone="9000000005")
-  db=sqlite3.connect(tmp+"/accounts.sqlite")
-  link=db.execute("select body from mail where subject='RFC 13 password reset' order by id desc limit 1").fetchone()[0]
-  db.close()
+  link=subprocess.check_output(["node","--input-type=module","-e","""import {database,one} from './lib/db.mjs';const d=await database();console.log((await one(d,"SELECT body FROM rfc13.mail WHERE subject='RFC 13 password reset' ORDER BY id DESC LIMIT 1")).body);d.release()"""],env=env,text=True).strip()
   reset=link.split("?reset=")[1]
   post(volunteer,"reset",token=reset,password=password+"1")
   post(volunteer,"reset",False,token=reset,password=password+"2")

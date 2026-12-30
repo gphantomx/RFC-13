@@ -1,9 +1,10 @@
+from pg_fixture import postgres
 from playwright.sync_api import sync_playwright
 from tempfile import TemporaryDirectory
 from pathlib import Path
 import subprocess,os,secrets,openpyxl,time
-with TemporaryDirectory() as folder,sync_playwright() as pw:
- env=dict(os.environ,RFC_DATA_DIR=folder,RFC_L2_KIT="https://example.org/kit")
+with postgres() as base,TemporaryDirectory() as folder,sync_playwright() as pw:
+ env=dict(base,RFC_L2_KIT="https://example.org/kit")
  password=secrets.token_hex(16)
  phone="9000000005"
  subprocess.run(["node","lib/create-account.mjs",phone,"V0005"],env=env,input=password.encode(),check=True)

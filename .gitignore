@@ -12,3 +12,6 @@ next-env.d.ts
 *.tsbuildinfo
 *.sqlite*
 *.log
+
+__pycache__/
+supabase/.temp/
